@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 from . import config as C
 
@@ -254,10 +255,22 @@ def ensure_ca() -> bool:
     mitm = find_mitmdump()
     if not mitm:
         return False
+    # The first start of a fresh install can be slow (bytecode compile, Gatekeeper/Defender scans),
+    # so wait for the file instead of a fixed short timeout.
+    proc = popen([mitm, "--listen-host", "127.0.0.1", "-p", "0"],
+                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        run([mitm, "--listen-host", "127.0.0.1", "-p", "0"], timeout=5)
-    except subprocess.TimeoutExpired:
-        pass
+        for _ in range(600):  # up to 60 s
+            if os.path.isfile(CA_PEM) or proc.poll() is not None:
+                break
+            time.sleep(0.1)
+        time.sleep(0.5)  # let it finish writing the other formats (.cer, .p12)
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
     return os.path.isfile(CA_PEM)
 
 
@@ -282,8 +295,11 @@ def trust_ca() -> tuple[bool, str]:
     """Add mitmproxy's CA to the user's trust store. Shows the OS confirmation (dialog / password)."""
     if LINUX:
         return True, "Not needed on Linux."
+    if not find_mitmdump():
+        return False, "mitmdump wasn't found. Install it with: uv tool install mitmproxy"
     if not ensure_ca():
-        return False, "mitmproxy isn't installed (or couldn't create its certificate)."
+        return False, (f"mitmdump didn't create its certificate ({CA_PEM}). Run it once in a terminal, "
+                       "wait until it says it's listening, press Ctrl+C, then try again.")
     if WINDOWS:
         r = run(["certutil", "-user", "-addstore", "Root", CA_CER])
     else:
