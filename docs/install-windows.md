@@ -1,7 +1,7 @@
 # Windows
 
-> **Status:** written against the Windows build's networking code (`HTTPS_PROXY` support,
-> Windows certificate store), but not tested on a real Windows machine yet. Please report what works.
+> **Status:** tested on Windows 11 25H2 (build 26200): launching, certificate trust, the proxy and
+> MessageLogger work. Notifications, VcNarrator voices and autostart are still to be confirmed.
 
 ## 1. Get Discord Phoenix
 

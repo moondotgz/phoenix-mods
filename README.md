@@ -41,8 +41,8 @@ You need:
 | | Guide | Status |
 |---|---|---|
 | Linux | [docs/install-linux.md](docs/install-linux.md) | tested in daily use |
-| Windows | [docs/install-windows.md](docs/install-windows.md) | written, untested |
-| macOS | [docs/install-macos.md](docs/install-macos.md) | written, untested |
+| Windows | [docs/install-windows.md](docs/install-windows.md) | tested (Windows 11 25H2): launch, proxy, MessageLogger |
+| macOS | [docs/install-macos.md](docs/install-macos.md) | tested (Sequoia, x64) with the system proxy; PAC routing step new |
 
 Short version:
 
