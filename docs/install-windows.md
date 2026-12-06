@@ -24,7 +24,7 @@ the control panel. The executable inside is `DiscordDevelopment.exe`.
 3. **mitmproxy:**
    ```powershell
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-   uv tool install mitmproxy
+   uv tool install mitmproxy --with zstandard
    ```
    The official mitmproxy installer from mitmproxy.org works too, as long as `mitmdump` ends up on PATH.
 

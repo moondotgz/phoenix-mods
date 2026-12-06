@@ -100,7 +100,7 @@ def main(argv=None) -> int:
         return fail("Discord is already running", "Close it first, then launch it with mods.")
     mitm = S.find_mitmdump()
     if not mitm:
-        return fail("mitmproxy not installed", "Install it with: uv tool install mitmproxy")
+        return fail("mitmproxy not installed", "Install it with: uv tool install mitmproxy --with zstandard")
     if not S.ensure_ca():
         return fail("No mitmproxy certificate", "mitmproxy couldn't create its certificate.")
     if not S.ca_trusted():
@@ -137,6 +137,12 @@ def main(argv=None) -> int:
             if port_open(port):
                 break
             if proxy.poll() is not None:
+                log.flush()
+                with open(PROXY_LOG, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                if "zstandard" in text:
+                    return fail("mitmproxy is missing zstandard",
+                                "Reinstall it with: uv tool install mitmproxy --with zstandard --force")
                 return fail("Proxy failed to start", f"See {PROXY_LOG}")
             time.sleep(0.1)
         say(f"proxy on 127.0.0.1:{port}, starting {exe}")

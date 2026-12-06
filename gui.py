@@ -186,7 +186,7 @@ class SetupBox(QWidget):
         mitm = S.find_mitmdump()
         rows = [
             ("Discord Phoenix", exe or "not found: set its location above"),
-            ("mitmproxy", mitm or "not installed: <code>uv tool install mitmproxy</code>"),
+            ("mitmproxy", mitm or "not installed: <code>uv tool install mitmproxy --with zstandard</code>"),
         ]
         if S.needs_trust_step():
             rows.append(("Certificate", "trusted" if S.ca_trusted() else "not trusted yet"))

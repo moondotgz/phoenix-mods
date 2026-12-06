@@ -17,6 +17,11 @@ Start with the control panel's **Proxy log** tab, and `launcher.log` in the logs
   quit Discord and launch it from Phoenix Mods: connections that were already open keep
   bypassing the proxy.
 
+**"Proxy failed to start" / `No module named 'zstandard'` in the proxy log**
+: mitmproxy was installed without zstandard, which is needed to decode the gateway stream:
+  `uv tool install mitmproxy --with zstandard --force`. With Homebrew's mitmproxy, use the uv
+  install instead.
+
 **"Port in use"**
 : Something else is on 127.0.0.1:8790 (or 8791 for the PAC on Windows/macOS). Change **Settings → Proxy port**.
 

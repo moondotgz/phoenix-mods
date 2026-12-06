@@ -24,7 +24,7 @@ macOS will open it.
 
 ```sh
 python3 -m pip install --user PySide6   # Apple's python3 (3.9, from Xcode / Command Line Tools) is fine
-brew install mitmproxy                   # or: uv tool install mitmproxy
+brew install mitmproxy                   # or: uv tool install mitmproxy --with zstandard --with zstandard
 ```
 
 The control panel and launcher need Python 3.9 or newer. mitmproxy brings its own newer Python

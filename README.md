@@ -36,7 +36,7 @@ You need:
 
 - **Discord Phoenix.** Get a build with [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher).
 - **Python 3.9+** and **PySide6** (control panel). The proxy addon runs on mitmproxy's own bundled Python.
-- **mitmproxy** (the proxy). `uv tool install mitmproxy` is the easiest way.
+- **mitmproxy** (the proxy). `uv tool install mitmproxy --with zstandard` is the easiest way.
 
 | | Guide | Status |
 |---|---|---|
@@ -50,7 +50,7 @@ Short version:
 git clone https://github.com/moondotgz/phoenix-mods
 cd phoenix-mods
 python3 -m pip install --user PySide6   # or your distro's package
-uv tool install mitmproxy
+uv tool install mitmproxy --with zstandard
 python3 gui.py --install                 # adds a menu entry, opens the control panel
 ```
 

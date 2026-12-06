@@ -296,7 +296,7 @@ def trust_ca() -> tuple[bool, str]:
     if LINUX:
         return True, "Not needed on Linux."
     if not find_mitmdump():
-        return False, "mitmdump wasn't found. Install it with: uv tool install mitmproxy"
+        return False, "mitmdump wasn't found. Install it with: uv tool install mitmproxy --with zstandard"
     if not ensure_ca():
         return False, (f"mitmdump didn't create its certificate ({CA_PEM}). Run it once in a terminal, "
                        "wait until it says it's listening, press Ctrl+C, then try again.")

@@ -9,7 +9,11 @@ import re
 import time
 import zlib
 
-import zstandard
+try:
+    import zstandard
+except ImportError as e:  # mitmproxy doesn't always ship it (e.g. uv on Windows)
+    raise ImportError("zstandard is missing from mitmproxy's environment. Reinstall with: "
+                      "uv tool install mitmproxy --with zstandard --force") from e
 
 from . import config as cfgmod
 from . import system

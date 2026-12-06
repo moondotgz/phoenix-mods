@@ -23,7 +23,7 @@ sudo apt install python3-pyside6  # Debian/Ubuntu (24.04+)
 
 # proxy
 uv tool install mitmproxy         # https://docs.astral.sh/uv/
-# or: pipx install mitmproxy
+# or: pipx install mitmproxy && pipx inject mitmproxy zstandard
 ```
 
 Optional:
