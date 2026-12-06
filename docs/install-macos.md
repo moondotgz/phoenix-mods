@@ -1,7 +1,7 @@
 # macOS
 
-> **Status:** written against the macOS x64 build's networking code (`HTTPS_PROXY` support,
-> Keychain trust), but not tested on a real Mac yet. Please report what works.
+> **Status:** the patched x64 build runs on macOS 15 (Sequoia) after ad-hoc re-signing. The mod
+> setup (proxy, Keychain trust) isn't tested on a Mac yet. Please report what works.
 
 ## 1. Get Discord Phoenix
 

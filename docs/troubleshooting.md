@@ -31,6 +31,11 @@ Start with the control panel's **Proxy log** tab, and `launcher.log` in the logs
 **No speech**
 : Linux: install `espeak-ng`. With piper, check the model path and that `paplay` exists.
 
+**macOS: Phoenix crashes right after opening (even without mods)**
+: The crash report shows `SIGKILL (Code Signature Invalid)` / "memory corruption was found in
+  executable text". The patcher modified the binary, so its signature no longer matches. Launching
+  through Phoenix Mods re-signs it automatically. To run it directly, re-sign it yourself (next entry).
+
 **macOS: "app is damaged" / won't open**
 : The launcher re-signs the app ad hoc. If that failed, run
   `codesign --force --deep --sign - "Discord Development.app"` and
