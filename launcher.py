@@ -31,7 +31,9 @@ ALLOW_HOSTS = r"^(.+\.)?(discord\.(com|gg)|discordapp\.(com|net))(:\d+)?$"
 
 def say(msg: str) -> None:
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
-    print(line, flush=True) if sys.stdout else None
+    if sys.stdout:
+        print(line, flush=True)
+    os.makedirs(C.STATE_DIR, exist_ok=True)
     with open(LAUNCH_LOG, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
@@ -170,5 +172,26 @@ def main(argv=None) -> int:
             pass
 
 
+def run() -> int:
+    """main(), but an unexpected crash still ends up in launcher.log and a notification
+    (under pythonw there is no console to show it)."""
+    try:
+        return main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        os.makedirs(C.STATE_DIR, exist_ok=True)
+        with open(LAUNCH_LOG, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} crash:\n{traceback.format_exc()}\n")
+        try:
+            S.notify("Phoenix Mods launcher crashed", f"Details in {LAUNCH_LOG}")
+        except Exception:
+            pass
+        if sys.stderr:
+            traceback.print_exc()
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
