@@ -82,3 +82,7 @@ code or assets. You bring your own Phoenix build.
 
 Inspired by [Vencord](https://github.com/Vendicated/Vencord). Builds come from
 [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher).
+
+## License
+
+[MIT](LICENSE)
