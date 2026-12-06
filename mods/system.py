@@ -92,9 +92,23 @@ def find_mitmdump() -> str | None:
 PROCESS_MATCH = {
     "win": ["DiscordDevelopment.exe", "Discord.exe"],
     "mac": ["Discord Development.app/Contents/MacOS/Discord Development",
-            "Discord Phoenix.app/Contents/MacOS/Discord"],
+            "Discord Phoenix.app/Contents/MacOS/Discord",
+            "Library/Application Support/Sunbird/"],  # Sunbird's re-signed copy of Discord
     "linux": ["bin/DiscordDevelopment", "bin/discord-phoenix"],
 }
+
+
+def find_sunbird() -> str | None:
+    """Sunbird's own launcher (it loads its runtime into Discord), if installed."""
+    if WINDOWS:
+        candidates = [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Sunbird", "sunbird.exe")]
+    elif MACOS:
+        candidates = [os.path.join(d, "Sunbird.app", "Contents", "MacOS", "sunbird")
+                      for d in ("/Applications", os.path.expanduser("~/Applications"))]
+    else:
+        data = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+        candidates = [os.path.join(data, "sunbird", "sunbird")]
+    return next((c for c in candidates if os.path.isfile(c)), None)
 
 
 def discord_pids() -> list[int]:

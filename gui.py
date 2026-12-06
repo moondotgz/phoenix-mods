@@ -188,6 +188,8 @@ class SetupBox(QWidget):
             ("Discord Phoenix", exe or "not found: set its location above"),
             ("mitmproxy", mitm or "not installed: <code>uv tool install mitmproxy --with zstandard</code>"),
         ]
+        if cfg.get("load_sunbird"):
+            rows.append(("Sunbird", S.find_sunbird() or "not installed: see sunbird.tools"))
         if S.needs_trust_step():
             rows.append(("Certificate", "trusted" if S.ca_trusted() else "not trusted yet"))
         if S.needs_proxy_setup():

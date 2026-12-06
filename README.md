@@ -57,6 +57,16 @@ python3 gui.py --install                 # adds a menu entry, opens the control 
 In the control panel, open **Settings**, point it at your Phoenix folder, trust the certificate
 (Windows/macOS only), then click **Launch Discord with mods**.
 
+## Using with Sunbird
+
+[Sunbird](https://github.com/sunbird-tools/sunbird) is an in-process Phoenix mod: it injects into
+the client and can change the UI. It's a different approach that complements this one. Install
+Sunbird, then turn on **Settings → Load Sunbird too**. Phoenix Mods then starts Discord through
+Sunbird's launcher, with the proxy in front of it. You get both sets of plugins.
+
+If both MessageLoggers are on, turn one off, or messages get marked twice. Plugins only phoenix-mods
+has: VcNarrator, FriendsSince, PauseInvitesForever.
+
 ## How it works
 
 ```

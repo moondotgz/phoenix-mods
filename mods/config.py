@@ -48,6 +48,10 @@ GENERAL = {
             help="The app folder, executable or .app. Leave empty to autodetect a discord-phoenix-* folder "
                  "next to phoenix-mods."),
         opt("port", 8790, "Proxy port", help="Local port on 127.0.0.1. Takes effect on next launch."),
+        opt("load_sunbird", False, "Load Sunbird too",
+            help="Start Discord through Sunbird's launcher (https://sunbird.tools, install it first), so you "
+                 "get Sunbird's in-client plugins and these proxy plugins together. Turn off one of the two "
+                 "MessageLoggers so messages aren't marked twice."),
     ],
 }
 

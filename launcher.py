@@ -115,7 +115,13 @@ def main(argv=None) -> int:
            "NO_PROXY": "localhost,127.0.0.1"}
     if S.LINUX:
         env["SSL_CERT_FILE"] = S.linux_ca_bundle()
-    if S.MACOS:
+    target = exe
+    if cfg.get("load_sunbird"):
+        target = S.find_sunbird()
+        if not target:
+            return fail("Sunbird isn't installed", "Install it from sunbird.tools, or turn off "
+                        "\"Load Sunbird too\" in Phoenix Mods → Settings.")
+    elif S.MACOS:  # Sunbird runs (and signs) its own copy of Discord
         bundle = S.app_bundle(exe)
         if bundle:
             ok, out = S.mac_prepare_app(bundle)
@@ -145,8 +151,8 @@ def main(argv=None) -> int:
                                 "Reinstall it with: uv tool install mitmproxy --with zstandard --force")
                 return fail("Proxy failed to start", f"See {PROXY_LOG}")
             time.sleep(0.1)
-        say(f"proxy on 127.0.0.1:{port}, starting {exe}")
-        discord = S.popen([exe], env=env, cwd=os.path.dirname(exe),
+        say(f"proxy on 127.0.0.1:{port}, starting {target}")
+        discord = S.popen([target], env=env, cwd=os.path.dirname(target),
                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         discord.wait()
         # The updater may restart Discord: keep the proxy up while any Discord process lives.
