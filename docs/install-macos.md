@@ -1,7 +1,7 @@
 # macOS
 
-> **Status:** tested on macOS 15 (Sequoia, x64 hackintosh): MessageLogger and the proxy work when
-> routed through the system proxy. The PAC-based routing step is new. Please report how it goes.
+> **Status:** tested on macOS 15 (Sequoia, x64 hackintosh): re-signing, certificate trust, PAC proxy
+> routing and MessageLogger work. Notifications, `say` voices and autostart are still to be confirmed.
 
 ## 1. Get Discord Phoenix
 
