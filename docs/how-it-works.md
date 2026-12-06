@@ -61,10 +61,22 @@ holds your user ID, user names, guild and channel names, relationships and the l
 
 ## Launching
 
-`launcher.py` checks the setup and starts mitmdump. It then starts Phoenix with `HTTPS_PROXY`
+`launcher.py` checks the setup, starts mitmdump and (on Windows/macOS) the PAC server. It then starts Phoenix with `HTTPS_PROXY`
 set, plus `SSL_CERT_FILE` on Linux. It keeps the proxy alive while any Phoenix process
 exists, since the updater may restart the app. On macOS, it re-signs the patched `.app` ad hoc
 first.
+
+## Proxy routing per OS
+
+| OS | How Phoenix picks a proxy | What phoenix-mods does |
+|---|---|---|
+| Linux | `HTTPS_PROXY` | sets it for the Discord process |
+| Windows | `HTTPS_PROXY` and/or Windows proxy settings | both: env var, plus a per-user PAC (`AutoConfigURL`) while running |
+| macOS | system proxy settings only (`SCDynamicStore`) | one-time: network services point at a PAC URL that only exists while running |
+
+The PAC (`mods/system.py: pac_text`) returns `PROXY 127.0.0.1:<port>; DIRECT` for `discord.com`,
+`discord.gg`, `discordapp.com`, `discordapp.net` and their subdomains, and `DIRECT` for everything
+else. It's served by the launcher on `<port>+1`.
 
 ## Certificate trust per OS
 

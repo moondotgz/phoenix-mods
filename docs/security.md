@@ -26,6 +26,9 @@ CA, delete `~/.mitmproxy/`, then launch and trust it again.
 - **Sent elsewhere:**
   - Translate sends message text to the provider you pick, only when enabled.
   - PauseInvitesForever makes one extra request to Discord with your own auth headers.
+- macOS: the one-time proxy routing setup changes your network services' auto-proxy URL. It's
+  restored by **Remove proxy routing**. Windows: the per-user `AutoConfigURL` is set only while
+  modded Discord runs, then restored.
 - `config.json` may contain API keys (DeepL, OpenAI-compatible). On Linux and macOS it's
   created with mode 600.
 

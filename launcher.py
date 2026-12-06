@@ -10,6 +10,7 @@ once Discord has exited (including after the updater restarts it).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import socket
 import subprocess
@@ -24,6 +25,7 @@ from mods import system as S  # noqa: E402
 PIDFILE = os.path.join(C.STATE_DIR, "launch.pid")
 PROXY_LOG = os.path.join(C.STATE_DIR, "mitmdump.log")
 LAUNCH_LOG = os.path.join(C.STATE_DIR, "launcher.log")
+WIN_PAC_PREV = os.path.join(C.STATE_DIR, "win-pac-previous.json")
 ALLOW_HOSTS = r"^(.+\.)?(discord\.(com|gg)|discordapp\.(com|net))(:\d+)?$"
 
 
@@ -55,6 +57,29 @@ def port_open(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+def win_pac_on(port: int):
+    """Windows: point the per-user proxy config at our PAC while Discord runs."""
+    url = S.pac_url(port)
+    prev = S.win_set_pac(url)
+    if prev == url:  # left over from a run that didn't clean up: restore what was there before it
+        try:
+            with open(WIN_PAC_PREV) as f:
+                prev = json.load(f)["previous"]
+        except (OSError, ValueError, KeyError):
+            prev = None
+    with open(WIN_PAC_PREV, "w") as f:
+        json.dump({"previous": prev}, f)
+    return prev
+
+
+def win_pac_off(prev) -> None:
+    S.win_set_pac(None, previous=prev)
+    try:
+        os.remove(WIN_PAC_PREV)
+    except OSError:
+        pass
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--delay", type=float, default=0, help="wait before starting (used at login)")
@@ -78,8 +103,11 @@ def main(argv=None) -> int:
         return fail("No mitmproxy certificate", "mitmproxy couldn't create its certificate.")
     if not S.ca_trusted():
         return fail("Certificate not trusted yet", "Open Phoenix Mods → Settings → Trust certificate.")
-    if port_open(port):
-        return fail("Port in use", f"Something is already listening on 127.0.0.1:{port}.")
+    if not S.proxy_setup_done(port):
+        return fail("Proxy routing not set up", "Open Phoenix Mods → Settings → Set up proxy routing.")
+    for p in ([port, S.pac_port(port)] if S.uses_pac() else [port]):
+        if port_open(p):
+            return fail("Port in use", f"Something is already listening on 127.0.0.1:{p}.")
 
     env = {**os.environ, "HTTPS_PROXY": f"http://127.0.0.1:{port}", "HTTP_PROXY": f"http://127.0.0.1:{port}",
            "NO_PROXY": "localhost,127.0.0.1"}
@@ -92,6 +120,8 @@ def main(argv=None) -> int:
             if not ok:
                 return fail("Couldn't re-sign Discord", out)
 
+    pac = S.PacServer(port) if S.uses_pac() else None
+    win_prev = win_pac_on(port) if S.WINDOWS else None
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
     log = open(PROXY_LOG, "w", encoding="utf-8")
@@ -124,6 +154,10 @@ def main(argv=None) -> int:
         say("Discord exited; stopping proxy")
         return 0
     finally:
+        if S.WINDOWS:
+            win_pac_off(win_prev)
+        if pac:
+            pac.close()
         proxy.terminate()
         try:
             proxy.wait(timeout=5)

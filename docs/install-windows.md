@@ -47,6 +47,11 @@ warning: confirm it. This adds mitmproxy's CA to *your user's* trusted root stor
 
 Then click **Launch Discord with mods**.
 
+While modded Discord runs, the launcher also sets your user's proxy auto-config (the per-user
+`AutoConfigURL` registry value, no admin needed) to a PAC file on `127.0.0.1` that only routes
+Discord's hosts. On exit it restores whatever was there before. This covers the case where
+Phoenix uses the Windows proxy settings instead of `HTTPS_PROXY`.
+
 **Launch with mods at login** creates a shortcut in your Startup folder
 (`shell:startup`).
 

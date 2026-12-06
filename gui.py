@@ -146,12 +146,20 @@ class SetupBox(QWidget):
         self.trust_btn.clicked.connect(self.trust)
         self.untrust_btn = QPushButton("Remove certificate")
         self.untrust_btn.clicked.connect(self.untrust)
+        self.route_btn = QPushButton("Set up proxy routing…")
+        self.route_btn.clicked.connect(self.route)
+        self.unroute_btn = QPushButton("Remove proxy routing")
+        self.unroute_btn.clicked.connect(self.unroute)
+        for b in (self.route_btn, self.unroute_btn):
+            b.setVisible(S.needs_proxy_setup())
         menu_btn = QPushButton("Add to app menu")
         menu_btn.clicked.connect(self.menu)
         for b in (self.trust_btn, self.untrust_btn):
             b.setVisible(S.needs_trust_step())
         row.addWidget(self.trust_btn)
         row.addWidget(self.untrust_btn)
+        row.addWidget(self.route_btn)
+        row.addWidget(self.unroute_btn)
         row.addWidget(menu_btn)
         row.addStretch(1)
         lay.addLayout(row)
@@ -159,6 +167,14 @@ class SetupBox(QWidget):
             note = QLabel("<small>On Windows and macOS, mitmproxy's certificate has to be trusted by your user "
                           "account, so other apps you run would trust it too. Its private key never leaves "
                           "<code>~/.mitmproxy</code>; keep that folder private. You can remove it any time.</small>")
+            note.setWordWrap(True)
+            note.setEnabled(False)
+            lay.addWidget(note)
+        if S.needs_proxy_setup():
+            note = QLabel("<small>macOS Phoenix ignores <code>HTTPS_PROXY</code> and uses the system proxy "
+                          "settings. Proxy routing points them at a PAC file that only exists while modded "
+                          "Discord runs and only sends Discord's hosts to the proxy; everything else, and "
+                          "everything while Phoenix Mods isn't running, connects directly.</small>")
             note.setWordWrap(True)
             note.setEnabled(False)
             lay.addWidget(note)
@@ -174,6 +190,9 @@ class SetupBox(QWidget):
         ]
         if S.needs_trust_step():
             rows.append(("Certificate", "trusted" if S.ca_trusted() else "not trusted yet"))
+        if S.needs_proxy_setup():
+            rows.append(("Proxy routing", "set up" if S.proxy_setup_done(int(cfg["port"]))
+                         else "not set up yet (or the port changed)"))
         ok = lambda v: not v.startswith(("not ", "<"))
         self.status.setText("<br>".join(
             f"{'✅' if ok(v) else '⚠️'} <b>{k}:</b> {v}" for k, v in rows))
@@ -187,6 +206,18 @@ class SetupBox(QWidget):
         ok, out = S.trust_ca()
         (QMessageBox.information if ok else QMessageBox.warning)(self, "Trust certificate",
                                                                  "Done." if ok else f"Failed:\n{out}")
+        self.refresh()
+
+    def route(self):
+        ok, out = S.setup_proxy(int(self.window.cfg["general"]["port"]))
+        (QMessageBox.information if ok else QMessageBox.warning)(self, "Proxy routing",
+                                                                 "Done." if ok else f"Failed:\n{out}")
+        self.refresh()
+
+    def unroute(self):
+        ok, out = S.remove_proxy_setup()
+        (QMessageBox.information if ok else QMessageBox.warning)(self, "Proxy routing",
+                                                                 "Removed." if ok else f"Failed:\n{out}")
         self.refresh()
 
     def untrust(self):
@@ -287,7 +318,9 @@ class Window(QMainWindow):
         return s
 
     def _needs_setup(self) -> bool:
-        return not (S.find_discord(self.cfg["general"]["discord_path"]) and S.find_mitmdump() and S.ca_trusted())
+        g = self.cfg["general"]
+        return not (S.find_discord(g["discord_path"]) and S.find_mitmdump() and S.ca_trusted()
+                    and S.proxy_setup_done(int(g["port"])))
 
     # --- config
     def toggled(self, item: QListWidgetItem):

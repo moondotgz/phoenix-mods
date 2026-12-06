@@ -329,6 +329,175 @@ def linux_ca_bundle() -> str:
     raise RuntimeError("no system CA bundle found")
 
 
+# ---------------------------------------------------------------------------- proxy routing (PAC)
+#
+# Linux Phoenix honors HTTPS_PROXY. The macOS build reads the *system* proxy settings instead (and the
+# Windows build can, too), so there we route it with a PAC file served on 127.0.0.1 while modded
+# Discord runs. The PAC only sends Discord hosts to the proxy, with DIRECT as fallback: when the
+# proxy isn't running, the PAC isn't reachable either and everything connects directly.
+
+PAC_HOSTS = ["discord.com", "discord.gg", "discordapp.com", "discordapp.net"]
+PAC_STATE = os.path.join(C.DATA_DIR, "pac-previous.json")
+
+
+def pac_port(proxy_port: int) -> int:
+    return proxy_port + 1
+
+
+def pac_url(proxy_port: int) -> str:
+    return f"http://127.0.0.1:{pac_port(proxy_port)}/proxy.pac"
+
+
+def pac_text(proxy_port: int) -> str:
+    cond = " ||\n        ".join(f'host == "{h}" || dnsDomainIs(host, ".{h}")' for h in PAC_HOSTS)
+    return ("function FindProxyForURL(url, host) {\n"
+            f"    if ({cond})\n"
+            f'        return "PROXY 127.0.0.1:{proxy_port}; DIRECT";\n'
+            '    return "DIRECT";\n}\n')
+
+
+class PacServer:
+    """Serves the PAC file on 127.0.0.1 in a background thread."""
+
+    def __init__(self, proxy_port: int):
+        import http.server
+
+        body = pac_text(proxy_port).encode()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ns-proxy-autoconfig")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", pac_port(proxy_port)), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True, name="pac").start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def uses_pac() -> bool:
+    return not LINUX
+
+
+def needs_proxy_setup() -> bool:
+    """macOS needs a one-time (admin) change to point network services at our PAC URL."""
+    return MACOS
+
+
+def _mac_services() -> list[str]:
+    out = run(["networksetup", "-listallnetworkservices"]).stdout.splitlines()
+    return [s for s in out[1:] if s.strip() and not s.startswith("*")]  # "*" = disabled service
+
+
+def proxy_setup_done(proxy_port: int) -> bool:
+    if not MACOS:
+        return True
+    url = pac_url(proxy_port)
+    for svc in _mac_services():
+        out = run(["networksetup", "-getautoproxyurl", svc]).stdout
+        if f"URL: {url}" in out and "Enabled: Yes" in out:
+            return True
+    return False
+
+
+def _osascript_admin(commands: list[list[str]]) -> tuple[bool, str]:
+    """Run commands as admin through the standard macOS password dialog."""
+    import shlex
+    script = "; ".join(shlex.join(c) for c in commands)
+    applescript = 'do shell script (system attribute "PM_CMD") with administrator privileges'
+    r = run(["osascript", "-e", applescript], env={**os.environ, "PM_CMD": script}, timeout=300)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()[-500:]
+
+
+def setup_proxy(proxy_port: int) -> tuple[bool, str]:
+    """macOS: point every enabled network service at our PAC URL (remembering what was there)."""
+    if not MACOS:
+        return True, "Not needed on this OS."
+    import json
+    services = _mac_services()
+    previous = {}
+    for svc in services:
+        out = run(["networksetup", "-getautoproxyurl", svc]).stdout
+        url = next((l[5:].strip() for l in out.splitlines() if l.startswith("URL: ")), "(null)")
+        previous[svc] = {"url": url, "enabled": "Enabled: Yes" in out}
+    if not os.path.exists(PAC_STATE):  # keep the user's original settings across re-setups
+        os.makedirs(os.path.dirname(PAC_STATE), exist_ok=True)
+        with open(PAC_STATE, "w") as f:
+            json.dump(previous, f)
+    url = pac_url(proxy_port)
+    cmds = []
+    for svc in services:
+        cmds += [["networksetup", "-setautoproxyurl", svc, url], ["networksetup", "-setautoproxystate", svc, "on"]]
+    return _osascript_admin(cmds)
+
+
+def remove_proxy_setup() -> tuple[bool, str]:
+    if not MACOS:
+        return True, "Nothing to remove on this OS."
+    import json
+    try:
+        with open(PAC_STATE) as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        previous = {}
+    cmds = []
+    for svc in _mac_services():
+        prev = previous.get(svc, {"url": "(null)", "enabled": False})
+        if prev["url"] not in ("(null)", "") and prev["enabled"]:
+            cmds += [["networksetup", "-setautoproxyurl", svc, prev["url"]],
+                     ["networksetup", "-setautoproxystate", svc, "on"]]
+        else:
+            cmds.append(["networksetup", "-setautoproxystate", svc, "off"])
+    ok, out = _osascript_admin(cmds)
+    if ok:
+        try:
+            os.remove(PAC_STATE)
+        except OSError:
+            pass
+    return ok, out
+
+
+# Windows: per-user, no admin. Set while Discord runs, restored afterwards.
+_WIN_INET = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+
+
+def _win_refresh_proxy() -> None:
+    import ctypes
+    wininet = ctypes.windll.wininet
+    wininet.InternetSetOptionW(0, 39, 0, 0)  # INTERNET_OPTION_SETTINGS_CHANGED
+    wininet.InternetSetOptionW(0, 37, 0, 0)  # INTERNET_OPTION_REFRESH
+
+
+def win_set_pac(url: str | None, previous=None):
+    """Set AutoConfigURL (url) or restore `previous` (url=None). Returns the value that was there."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _WIN_INET, 0,
+                        winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+        try:
+            old = winreg.QueryValueEx(k, "AutoConfigURL")[0]
+        except FileNotFoundError:
+            old = None
+        value = url if url is not None else previous
+        if value is None:
+            try:
+                winreg.DeleteValue(k, "AutoConfigURL")
+            except FileNotFoundError:
+                pass
+        else:
+            winreg.SetValueEx(k, "AutoConfigURL", 0, winreg.REG_SZ, value)
+    _win_refresh_proxy()
+    return old
+
+
 # ---------------------------------------------------------------------------- macOS app preparation
 
 def mac_prepare_app(bundle: str) -> tuple[bool, str]:

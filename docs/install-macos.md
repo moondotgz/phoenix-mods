@@ -1,7 +1,7 @@
 # macOS
 
-> **Status:** the patched x64 build runs on macOS 15 (Sequoia) after ad-hoc re-signing. The mod
-> setup (proxy, Keychain trust) isn't tested on a Mac yet. Please report what works.
+> **Status:** tested on macOS 15 (Sequoia, x64 hackintosh): MessageLogger and the proxy work when
+> routed through the system proxy. The PAC-based routing step is new. Please report how it goes.
 
 ## 1. Get Discord Phoenix
 
@@ -46,8 +46,23 @@ Phoenix on macOS checks certificates against the Keychain and has no per-process
 your login keychain as trusted for SSL. See [security.md](security.md). **Remove certificate**
 undoes it.
 
-Then click **Launch Discord with mods**. The launcher starts the binary inside the `.app`
-directly, rather than through `open`, so that `HTTPS_PROXY` reaches it.
+### Set up proxy routing (one time)
+
+The macOS build ignores `HTTPS_PROXY` and uses the **system proxy settings**. In **Settings**,
+click **Set up proxy routing…** and enter your password. This points your network services
+(Wi-Fi, Ethernet, HeliPort/itlwm, …) at a PAC file, `http://127.0.0.1:8791/proxy.pac`.
+
+- The PAC only exists while modded Discord is running. It's served by the launcher.
+- It sends only Discord's hosts to the proxy, and falls back to `DIRECT` if the proxy is down.
+- While Phoenix Mods isn't running, macOS can't reach the PAC and everything connects directly.
+- Discord in a browser also goes through the proxy while modded Discord is running. That's
+  harmless.
+
+**Remove proxy routing** restores whatever PAC setting you had before. If you change the proxy
+port, run the setup again.
+
+Then click **Launch Discord with mods**. Quit any running Phoenix first: an already-open
+connection keeps bypassing the proxy until the app restarts.
 
 **Launch with mods at login** installs a LaunchAgent at
 `~/Library/LaunchAgents/dev.phoenix-mods.launch.plist`.

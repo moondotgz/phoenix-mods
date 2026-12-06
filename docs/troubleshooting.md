@@ -11,8 +11,14 @@ Start with the control panel's **Proxy log** tab, and `launcher.log` in the logs
 : The certificate isn't trusted. On Windows and macOS, check **Settings** → Certificate: trusted. On
   Linux, check that a system CA bundle exists (`/etc/ssl/certs/ca-certificates.crt` or similar).
 
+**Proxy log shows no Discord traffic (only "proxy listening")**
+: Phoenix isn't using the proxy. macOS: run **Settings → Set up proxy routing**. Windows: check
+  that nothing else manages your proxy settings (VPN clients, corporate policy). On both, fully
+  quit Discord and launch it from Phoenix Mods: connections that were already open keep
+  bypassing the proxy.
+
 **"Port in use"**
-: Something else is on 127.0.0.1:8790. Change **Settings → Proxy port**.
+: Something else is on 127.0.0.1:8790 (or 8791 for the PAC on Windows/macOS). Change **Settings → Proxy port**.
 
 **Messages stop updating / the client reconnects in a loop**
 : Look for `gateway decompress failed` in the proxy log. That means the gateway format changed
@@ -21,7 +27,8 @@ Start with the control panel's **Proxy log** tab, and `launcher.log` in the logs
   is ever logged).
 
 **Deleted message not kept**
-: Only messages the proxy saw before deletion can be kept. Also check that the channel, server
+: Only messages the proxy saw before deletion can be kept. If the proxy log says
+  `messagelogger: kept 1 deleted message(s)` but it still vanished, please open an issue. Also check that the channel, server
   or user isn't in MessageLogger's ignore lists, and whether **Ignore my own messages** is on.
 
 **No notifications**
