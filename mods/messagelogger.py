@@ -20,6 +20,9 @@ CACHE_MAX = 50_000
 MESSAGES_PATH = re.compile(API + r"/channels/(\d+)/messages(?:\?|$)")
 ATTACHMENT_PATH = re.compile(r"^/(?:ephemeral-)?attachments/(\d+)/(\d+)/")
 CDN_HOSTS = ("cdn.discordapp.com", "media.discordapp.net")
+DELETE_ONE = re.compile(API + r"/channels/\d+/messages/(\d+)$")
+DELETE_BULK = re.compile(API + r"/channels/\d+/messages/bulk[-_]delete$")
+MY_DELETE_TTL = 120
 ATT_DIR = os.path.join(cfgmod.CACHE_DIR, "attachments")
 
 
@@ -145,6 +148,9 @@ class MessageLogger(Plugin):
         self.store = Store(os.path.join(cfgmod.DATA_DIR, "messagelogger.sqlite3"))
         self.atts = AttachmentCache()
         self.deleted_atts = self.store.deleted_attachment_ids()
+        # Messages this client asked to delete. The client drops those from its list as soon as the
+        # request succeeds, so a MESSAGE_UPDATE can't bring them back; we re-create them instead.
+        self.my_deletes: dict[str, float] = {}
 
     def decorations(self):
         return [self.opts["edited_marker"], self.opts["deleted_marker"]]
@@ -230,8 +236,13 @@ class MessageLogger(Plugin):
             self.store.add_deleted(msg)
             if self.opts["log_deleted_attachments"]:
                 self.keep_attachments(msg)
-            out.append({"op": 0, "s": p.get("s"), "t": "MESSAGE_UPDATE",
-                        "d": self.decorate(msg, deleted=True, history=self.store.edits(mid))})
+            shown = self.decorate(msg, deleted=True, history=self.store.edits(mid))
+            if self.my_deletes.pop(mid, None) is not None:
+                # never re-ping anyone for a message coming back
+                shown.update(mentions=[], mention_roles=[], mention_everyone=False)
+                out.append({"op": 0, "s": p.get("s"), "t": "MESSAGE_CREATE", "d": shown})
+            else:
+                out.append({"op": 0, "s": p.get("s"), "t": "MESSAGE_UPDATE", "d": shown})
         if not out:
             return None
         if passthrough:
@@ -261,7 +272,11 @@ class MessageLogger(Plugin):
                 log.info(f"messagelogger: couldn't fetch deleted attachment {aid}: {e}")
 
     def request(self, flow):
-        if flow.request.pretty_host not in CDN_HOSTS or not self.opts["log_deleted_attachments"]:
+        req = flow.request
+        if req.pretty_host.endswith("discord.com"):
+            self._note_my_delete(req)
+            return
+        if req.pretty_host not in CDN_HOSTS or not self.opts["log_deleted_attachments"]:
             return
         m = ATTACHMENT_PATH.match(flow.request.path)
         if m and m.group(2) in self.deleted_atts:
@@ -269,6 +284,21 @@ class MessageLogger(Plugin):
             if hit:
                 flow.response = http.Response.make(200, hit[0], {"content-type": hit[1],
                                                                  "cache-control": "max-age=86400"})
+
+    def _note_my_delete(self, req) -> None:
+        path = req.path.split("?")[0]
+        mids = []
+        if req.method == "DELETE" and (m := DELETE_ONE.match(path)):
+            mids = [m.group(1)]
+        elif req.method == "POST" and DELETE_BULK.match(path):
+            try:
+                mids = [str(x) for x in json.loads(req.content or b"{}").get("messages", [])]
+            except ValueError:
+                pass
+        if mids:
+            now = time.time()
+            self.my_deletes = {k: t for k, t in self.my_deletes.items() if now - t < MY_DELETE_TTL}
+            self.my_deletes.update({mid: now for mid in mids})
 
     def response(self, flow):
         req = flow.request
