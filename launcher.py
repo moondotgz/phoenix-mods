@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Launch Discord Phoenix behind the local phoenix-mods proxy (Linux, Windows, macOS).
+
+    python3 launcher.py [--delay SECONDS] [extra mitmdump args...]
+
+Starts mitmdump with main.py, starts Discord with HTTPS_PROXY pointing at it, and stops the proxy
+once Discord has exited (including after the updater restarts it).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import socket
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from mods import config as C  # noqa: E402
+from mods import system as S  # noqa: E402
+
+PIDFILE = os.path.join(C.STATE_DIR, "launch.pid")
+PROXY_LOG = os.path.join(C.STATE_DIR, "mitmdump.log")
+LAUNCH_LOG = os.path.join(C.STATE_DIR, "launcher.log")
+ALLOW_HOSTS = r"^(.+\.)?(discord\.(com|gg)|discordapp\.(com|net))(:\d+)?$"
+
+
+def say(msg: str) -> None:
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+    print(line, flush=True) if sys.stdout else None
+    with open(LAUNCH_LOG, "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def fail(title: str, body: str) -> int:
+    say(f"error: {title}: {body}")
+    S.notify(title, body)
+    return 1
+
+
+def launcher_running() -> bool:
+    try:
+        with open(PIDFILE) as f:
+            pid = int(f.read().strip())
+        return pid != os.getpid() and S.pid_alive(pid)
+    except (OSError, ValueError):
+        return False
+
+
+def port_open(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.2)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--delay", type=float, default=0, help="wait before starting (used at login)")
+    args, extra = ap.parse_known_args(argv)
+    os.makedirs(C.STATE_DIR, exist_ok=True)
+    time.sleep(args.delay)
+
+    cfg = C.load_file()["general"]
+    port = int(cfg["port"])
+    exe = S.find_discord(cfg["discord_path"])
+    if not exe:
+        return fail("Discord Phoenix not found", "Set its location in Phoenix Mods → Settings.")
+    if launcher_running():
+        return fail("Already running", "Discord is already running with mods.")
+    if S.discord_pids():
+        return fail("Discord is already running", "Close it first, then launch it with mods.")
+    mitm = S.find_mitmdump()
+    if not mitm:
+        return fail("mitmproxy not installed", "Install it with: uv tool install mitmproxy")
+    if not S.ensure_ca():
+        return fail("No mitmproxy certificate", "mitmproxy couldn't create its certificate.")
+    if not S.ca_trusted():
+        return fail("Certificate not trusted yet", "Open Phoenix Mods → Settings → Trust certificate.")
+    if port_open(port):
+        return fail("Port in use", f"Something is already listening on 127.0.0.1:{port}.")
+
+    env = {**os.environ, "HTTPS_PROXY": f"http://127.0.0.1:{port}", "HTTP_PROXY": f"http://127.0.0.1:{port}",
+           "NO_PROXY": "localhost,127.0.0.1"}
+    if S.LINUX:
+        env["SSL_CERT_FILE"] = S.linux_ca_bundle()
+    if S.MACOS:
+        bundle = S.app_bundle(exe)
+        if bundle:
+            ok, out = S.mac_prepare_app(bundle)
+            if not ok:
+                return fail("Couldn't re-sign Discord", out)
+
+    with open(PIDFILE, "w") as f:
+        f.write(str(os.getpid()))
+    log = open(PROXY_LOG, "w", encoding="utf-8")
+    proxy = S.popen([mitm, "--listen-host", "127.0.0.1", "-p", str(port),
+                     "--set", f"allow_hosts={ALLOW_HOSTS}", "--set", "stream_large_bodies=50m",
+                     "--set", "flow_detail=0", "--set", "termlog_verbosity=info",
+                     "-s", os.path.join(S.REPO, "main.py"), *extra],
+                    stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUNBUFFERED": "1"})
+    try:
+        for _ in range(150):
+            if port_open(port):
+                break
+            if proxy.poll() is not None:
+                return fail("Proxy failed to start", f"See {PROXY_LOG}")
+            time.sleep(0.1)
+        say(f"proxy on 127.0.0.1:{port}, starting {exe}")
+        discord = S.popen([exe], env=env, cwd=os.path.dirname(exe),
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        discord.wait()
+        # The updater may restart Discord: keep the proxy up while any Discord process lives.
+        gone_since = None
+        while True:
+            if S.discord_pids():
+                gone_since = None
+            elif gone_since is None:
+                gone_since = time.time()
+            elif time.time() - gone_since > 8:
+                break
+            time.sleep(1)
+        say("Discord exited; stopping proxy")
+        return 0
+    finally:
+        proxy.terminate()
+        try:
+            proxy.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proxy.kill()
+        log.close()
+        try:
+            os.remove(PIDFILE)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

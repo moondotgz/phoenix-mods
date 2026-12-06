@@ -1,0 +1,66 @@
+# macOS
+
+> **Status:** written against the macOS x64 build's networking code (`HTTPS_PROXY` support,
+> Keychain trust), but not tested on a real Mac yet. Please report what works.
+
+## 1. Get Discord Phoenix
+
+With Node.js 24+ and [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher):
+
+```sh
+node scripts/patchDesktop.ts --platform osx --output discord-phoenix-mac-x64
+# Apple Silicon: add --architecture arm64
+```
+
+The output contains `Discord Development.app`. Keep it in a `discord-phoenix-mac-*` folder next to
+`phoenix-mods`, or move the app to `/Applications`. Both are found automatically. Any other location
+can be set in **Settings**.
+
+Patching invalidates Discord's code signature. The launcher re-signs the app ad hoc
+(`codesign --force --deep --sign -`) and removes the quarantine flag the first time it runs, so
+macOS will open it.
+
+## 2. Dependencies
+
+```sh
+brew install python            # 3.10+; Apple's bundled python3 can be too old
+python3 -m pip install --user PySide6
+brew install mitmproxy         # or: uv tool install mitmproxy
+```
+
+## 3. Run
+
+```sh
+cd phoenix-mods
+python3 gui.py --install
+```
+
+`--install` creates `~/Applications/Phoenix Mods.app`, which you can find in Launchpad and Spotlight.
+
+### Trust the certificate (one time)
+
+Phoenix on macOS checks certificates against the Keychain and has no per-process override. In
+**Settings**, click **Trust certificate…** and enter your password. This adds mitmproxy's CA to
+your login keychain as trusted for SSL. See [security.md](security.md). **Remove certificate**
+undoes it.
+
+Then click **Launch Discord with mods**. The launcher starts the binary inside the `.app`
+directly, rather than through `open`, so that `HTTPS_PROXY` reaches it.
+
+**Launch with mods at login** installs a LaunchAgent at
+`~/Library/LaunchAgents/dev.phoenix-mods.launch.plist`.
+
+## Notes
+
+- VcNarrator uses `say`. Set a voice name such as `Samantha` in its options if you like.
+- Notifications are sent via `osascript`. The first one may ask for permission.
+- Hackintosh: works the same, as long as the build matches your CPU (x64 vs arm64).
+
+## Files
+
+| What | Where |
+|---|---|
+| Config | `~/Library/Application Support/phoenix-mods/config.json` |
+| Data | `~/Library/Application Support/phoenix-mods/data/` |
+| Attachment cache | `~/Library/Caches/phoenix-mods/` |
+| Logs, activity | `~/Library/Logs/phoenix-mods/` |
