@@ -35,7 +35,7 @@ with this approach. Neither are FakeNitro and other paywall workarounds, and thi
 You need:
 
 - **Discord Phoenix.** Get a build with [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher).
-- **Python 3.10+** and **PySide6** (control panel).
+- **Python 3.9+** and **PySide6** (control panel). The proxy addon runs on mitmproxy's own bundled Python.
 - **mitmproxy** (the proxy). `uv tool install mitmproxy` is the easiest way.
 
 | | Guide | Status |

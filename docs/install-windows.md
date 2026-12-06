@@ -16,7 +16,7 @@ the control panel. The executable inside is `DiscordDevelopment.exe`.
 
 ## 2. Dependencies
 
-1. **Python 3.10+** from [python.org](https://www.python.org/downloads/windows/). Tick "Add python.exe to PATH".
+1. **Python 3.9+** from [python.org](https://www.python.org/downloads/windows/). Tick "Add python.exe to PATH".
 2. **PySide6:**
    ```powershell
    py -m pip install PySide6

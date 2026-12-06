@@ -23,10 +23,12 @@ macOS will open it.
 ## 2. Dependencies
 
 ```sh
-brew install python            # 3.10+; Apple's bundled python3 can be too old
-python3 -m pip install --user PySide6
-brew install mitmproxy         # or: uv tool install mitmproxy
+python3 -m pip install --user PySide6   # Apple's python3 (3.9, from Xcode / Command Line Tools) is fine
+brew install mitmproxy                   # or: uv tool install mitmproxy
 ```
+
+The control panel and launcher need Python 3.9 or newer. mitmproxy brings its own newer Python
+for the proxy addon, so Apple's bundled `python3` is enough.
 
 ## 3. Run
 
